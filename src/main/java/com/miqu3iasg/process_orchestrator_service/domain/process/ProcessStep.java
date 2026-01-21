@@ -2,8 +2,6 @@ package com.miqu3iasg.process_orchestrator_service.domain.process;
 
 import com.miqu3iasg.process_orchestrator_service.domain.process.exceptions.IllegalTransitionException;
 
-import java.util.Map;
-import java.util.Set;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -34,11 +32,11 @@ public enum ProcessStep {
 		validateTransitionGraph();
 	}
 
-	ProcessStep(String description) {
+	ProcessStep (String description) {
 		this.description = Objects.requireNonNull(description, "Description cannot be null");
 	}
 
-	private static void validateTransitionGraph() {
+	private static void validateTransitionGraph () {
 		Set<ProcessStep> allSteps = EnumSet.allOf(ProcessStep.class);
 
 		if (!TRANSITION_GRAPH.keySet().equals(allSteps)) {
@@ -57,14 +55,16 @@ public enum ProcessStep {
 
 		if (!allSteps.containsAll(referencedSteps)) {
 			Set<ProcessStep> invalid = new HashSet<>(referencedSteps);
+
 			invalid.removeAll(allSteps);
+
 			throw new IllegalStateException(
 				"Transition graph contains invalid step references: " + invalid
 			);
 		}
 	}
 
-	public ProcessStep next() {
+	public ProcessStep next () {
 		Set<ProcessStep> nextSteps = getValidTransitions();
 
 		if (nextSteps.isEmpty()) {
@@ -86,13 +86,24 @@ public enum ProcessStep {
 		return nextSteps.iterator().next();
 	}
 
-	public boolean canTransitionTo(ProcessStep target) {
+	public Optional<ProcessStep> previous () {
+		return switch (this) {
+			case STARTED -> Optional.empty();
+			case VALIDATE_DATA -> Optional.of(STARTED);
+			case GENERATE_CONTRACT -> Optional.of(VALIDATE_DATA);
+			case STORE_DOCUMENT -> Optional.of(GENERATE_CONTRACT);
+			case SEND_NOTIFICATION -> Optional.of(STORE_DOCUMENT);
+			case FINISHED -> Optional.of(SEND_NOTIFICATION);
+		};
+	}
+
+	public boolean canTransitionTo (ProcessStep target) {
 		Objects.requireNonNull(target, "Target step cannot be null");
 
 		return getValidTransitions().contains(target);
 	}
 
-	public ProcessStep transitionTo(ProcessStep target) {
+	public ProcessStep transitionTo (ProcessStep target) {
 		if (!canTransitionTo(target)) {
 			throw new IllegalTransitionException(
 				String.format(
@@ -106,40 +117,40 @@ public enum ProcessStep {
 		return target;
 	}
 
-	public Set<ProcessStep> getValidTransitions() {
+	public Set<ProcessStep> getValidTransitions () {
 		return Collections.unmodifiableSet(
 			TRANSITION_GRAPH.getOrDefault(this, EnumSet.noneOf(ProcessStep.class))
 		);
 	}
 
-	public boolean isTerminal() {
+	public boolean isTerminal () {
 		return getValidTransitions().isEmpty();
 	}
 
-	public boolean isInitial() {
+	public boolean isInitial () {
 		return TRANSITION_GRAPH.values().stream()
 			.flatMap(Set::stream)
 			.noneMatch(step -> step == this);
 	}
 
-	public String getDescription() {
+	public String getDescription () {
 		return description;
 	}
 
-	public static Set<ProcessStep> getInitialSteps() {
+	public static Set<ProcessStep> getInitialSteps () {
 		return EnumSet.allOf(ProcessStep.class).stream()
 			.filter(ProcessStep::isInitial)
 			.collect(Collectors.toCollection(() -> EnumSet.noneOf(ProcessStep.class)));
 	}
 
-	public static Set<ProcessStep> getTerminalSteps() {
+	public static Set<ProcessStep> getTerminalSteps () {
 		return EnumSet.allOf(ProcessStep.class).stream()
 			.filter(ProcessStep::isTerminal)
 			.collect(Collectors.toCollection(() -> EnumSet.noneOf(ProcessStep.class)));
 	}
 
 	@Override
-	public String toString() {
+	public String toString () {
 		return String.format("%s(%s)", name(), description);
 	}
 

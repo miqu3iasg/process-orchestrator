@@ -2,18 +2,364 @@ package com.miqu3iasg.process_orchestrator_service.domain.process;
 
 import com.miqu3iasg.process_orchestrator_service.domain.process.event.ProcessEvent;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 public class OnboardingProcess {
-	private UUID uuid;
-	private ProcessType processType;
+	private final UUID processId;
+	private final ProcessType processType;
+	private final Instant createdAt;
 	private ProcessState processState;
 	private ProcessStep currentStep;
-	private List<ProcessEvent> historyOfEvents = new ArrayList<>();
-	private LocalDateTime createdAt;
-	private LocalDateTime updatedAt;
+	private Instant stateChangedAt;
+	private Instant updatedAt;
+	private int retryCount;
+	private final List<ProcessEvent> events;
+	private final int maxRetries;
+	private final Duration maxProcessDuration;
 
+	private OnboardingProcess (Builder builder) {
+		this.processId = builder.processId != null ? builder.processId : UUID.randomUUID();
+		this.processType = Objects.requireNonNull(builder.processType, "ProcessType cannot be null");
+		this.createdAt = builder.createdAt != null ? builder.createdAt : Instant.now();
+		this.maxRetries = builder.maxRetries;
+		this.maxProcessDuration = builder.maxProcessDuration;
+
+		this.processState = ProcessState.RUNNING;
+		this.currentStep = ProcessStep.STARTED;
+		this.stateChangedAt = this.createdAt;
+		this.updatedAt = this.createdAt;
+		this.retryCount = 0;
+
+		this.events = new ArrayList<>();
+
+		applyEvent(ProcessEvent.started());
+	}
+
+	public static OnboardingProcess fromEvents (
+		UUID processId,
+		ProcessType processType,
+		List<ProcessEvent> events
+	) {
+		OnboardingProcess process = builder()
+			.processId(processId)
+			.processType(processType)
+			.build();
+
+		process.events.clear();
+
+		events.forEach(process::applyEvent);
+
+		return process;
+	}
+
+	public void advanceStep () {
+		validateCanModify();
+		validateNotExpired();
+
+		ProcessStep nextStep = currentStep.next();
+
+		applyEvent(ProcessEvent.stepAdvanced(nextStep));
+	}
+
+	public void advanceToStep (ProcessStep targetStep) {
+		validateCanModify();
+		validateNotExpired();
+
+		if (!currentStep.canTransitionTo(targetStep)) {
+			throw new IllegalStateException(
+				String.format(
+					"Cannot transition from %s to %s. Valid transitions: %s",
+					currentStep,
+					targetStep,
+					currentStep.getValidTransitions()
+				)
+			);
+		}
+
+		applyEvent(ProcessEvent.stepAdvanced(targetStep));
+	}
+
+	public void fail (String reason) {
+		validateCanModify();
+
+		Objects.requireNonNull(reason, "Failure reason cannot be null");
+		if (reason.trim().isEmpty()) {
+			throw new IllegalArgumentException("Failure reason cannot be empty");
+		}
+
+		if (canRetry()) {
+			retryCount++;
+			applyEvent(ProcessEvent.retryScheduled(reason, retryCount));
+
+			currentStep
+				.previous()
+				.ifPresent(step -> applyEvent(ProcessEvent.stepAdvanced(step)));
+
+		} else {
+			applyEvent(ProcessEvent.failed(reason));
+		}
+	}
+
+	public void complete () {
+		validateCanModify();
+		validateNotExpired();
+
+		if (currentStep != ProcessStep.FINISHED) {
+			throw new IllegalStateException(
+				"Cannot complete process. Must be at FINISHED step, but is at: " + currentStep
+			);
+		}
+
+		applyEvent(ProcessEvent.completed());
+	}
+
+	public void cancel (String reason) {
+		validateCanModify();
+
+		Objects.requireNonNull(reason, "Cancellation reason cannot be null");
+		applyEvent(ProcessEvent.cancelled(reason));
+	}
+
+	public void pause (String reason) {
+		validateCanModify();
+		applyEvent(ProcessEvent.paused(reason));
+	}
+
+	public void resume () {
+		if (processState != ProcessState.RUNNING || !isPaused()) {
+			throw new IllegalStateException("Process is not paused");
+		}
+		applyEvent(ProcessEvent.resumed());
+	}
+
+	public UUID getProcessId () {
+		return processId;
+	}
+
+	public ProcessType getProcessType () {
+		return processType;
+	}
+
+	public ProcessState getProcessState () {
+		return processState;
+	}
+
+	public ProcessStep getCurrentStep () {
+		return currentStep;
+	}
+
+	public Instant getStateChangedAt () {
+		return stateChangedAt;
+	}
+
+	public Instant getCreatedAt () {
+		return createdAt;
+	}
+
+	public Instant getUpdatedAt () {
+		return updatedAt;
+	}
+
+	public int getRetryCount () {
+		return retryCount;
+	}
+
+	public List<ProcessEvent> getEvents () {
+		return List.copyOf(events);
+	}
+
+	public <T extends ProcessEvent> List<T> getEventsOfType (Class<T> eventType) {
+		return events.stream()
+			.filter(eventType::isInstance)
+			.map(eventType::cast)
+			.toList();
+	}
+
+	public Duration getDuration () {
+		return Duration.between(createdAt, updatedAt);
+	}
+
+	public Duration getTimeInCurrentState () {
+		return Duration.between(stateChangedAt, Instant.now());
+	}
+
+	public boolean isTerminal () {
+		return processState.isTerminal();
+	}
+
+	public boolean isCompleted () {
+		return processState == ProcessState.COMPLETED;
+	}
+
+	public boolean isFailed () {
+		return processState == ProcessState.FAILED;
+	}
+
+	public boolean isPaused () {
+		return events.stream()
+			.reduce((first, second) -> second)
+			.filter(e -> e instanceof ProcessEvent.ProcessPaused)
+			.isPresent();
+	}
+
+	public boolean canRetry () {
+		return retryCount < maxRetries && !isTerminal();
+	}
+
+	public boolean isExpired () {
+		return getDuration().compareTo(maxProcessDuration) > 0;
+	}
+
+	public ProcessSnapshot snapshot () {
+		return new ProcessSnapshot(
+			processId,
+			processType,
+			processState,
+			currentStep,
+			stateChangedAt,
+			retryCount,
+			createdAt,
+			updatedAt,
+			getDuration(),
+			events.size()
+		);
+	}
+
+	private void applyEvent (ProcessEvent event) {
+		Objects.requireNonNull(event, "Event cannot be null");
+
+		events.add(event);
+
+		switch (event) {
+			case ProcessEvent.ProcessStarted e -> {
+				this.currentStep = ProcessStep.STARTED;
+				this.stateChangedAt = e.occurredAt();
+			}
+
+			case ProcessEvent.StepAdvanced e -> {
+				this.currentStep = e.step();
+				this.updatedAt = e.occurredAt();
+			}
+
+			case ProcessEvent.ProcessFailed e -> {
+				this.processState = ProcessState.FAILED;
+				this.stateChangedAt = e.occurredAt();
+				this.updatedAt = e.occurredAt();
+			}
+
+			case ProcessEvent.ProcessCompleted e -> {
+				this.processState = ProcessState.COMPLETED;
+				this.stateChangedAt = e.occurredAt();
+				this.updatedAt = e.occurredAt();
+			}
+
+			case ProcessEvent.ProcessCancelled e -> {
+				this.processState = ProcessState.FAILED;
+				this.stateChangedAt = e.occurredAt();
+				this.updatedAt = e.occurredAt();
+			}
+
+			case ProcessEvent.ProcessPaused e -> {
+				this.updatedAt = e.occurredAt();
+			}
+
+			case ProcessEvent.ProcessResumed e -> {
+				this.updatedAt = e.occurredAt();
+			}
+
+			case ProcessEvent.RetryScheduled e -> {
+				this.retryCount = e.attemptNumber();
+				this.updatedAt = e.occurredAt();
+			}
+
+			default -> throw new IllegalStateException("Unexpected value: " + event);
+		}
+	}
+
+	private void validateCanModify () {
+		if (isTerminal()) {
+			throw new IllegalStateException(
+				"Cannot modify process in terminal state: " + processState
+			);
+		}
+	}
+
+	private void validateNotExpired () {
+		if (isExpired()) {
+			throw new IllegalStateException(
+				String.format(
+					"Process expired. Duration: %s, Max allowed: %s",
+					getDuration(),
+					maxProcessDuration
+				)
+			);
+		}
+	}
+
+	// Builder
+	public static Builder builder () {
+		return new Builder();
+	}
+
+	public static class Builder {
+		private UUID processId;
+		private ProcessType processType;
+		private Instant createdAt;
+		private int maxRetries = 3;
+		private Duration maxProcessDuration = Duration.ofHours(24);
+
+		public Builder processId (UUID processId) {
+			this.processId = processId;
+			return this;
+		}
+
+		public Builder processType (ProcessType processType) {
+			this.processType = processType;
+			return this;
+		}
+
+		public Builder createdAt (Instant createdAt) {
+			this.createdAt = createdAt;
+			return this;
+		}
+
+		public Builder maxRetries (int maxRetries) {
+			if (maxRetries < 0) {
+				throw new IllegalArgumentException("Max retries cannot be negative");
+			}
+			this.maxRetries = maxRetries;
+			return this;
+		}
+
+		public Builder maxProcessDuration (Duration maxProcessDuration) {
+			Objects.requireNonNull(maxProcessDuration, "Max duration cannot be null");
+			if (maxProcessDuration.isNegative()) {
+				throw new IllegalArgumentException("Max duration cannot be negative");
+			}
+			this.maxProcessDuration = maxProcessDuration;
+			return this;
+		}
+
+		public OnboardingProcess build () {
+			return new OnboardingProcess(this);
+		}
+	}
+
+	@Override
+	public String toString () {
+		return String.format(
+			"OnboardingProcess[id=%s, type=%s, state=%s, step=%s, retries=%d, events=%d]",
+			processId,
+			processType,
+			processState,
+			currentStep,
+			retryCount,
+			events.size()
+		);
+	}
 }
