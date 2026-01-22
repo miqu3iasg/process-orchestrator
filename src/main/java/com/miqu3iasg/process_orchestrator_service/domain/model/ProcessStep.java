@@ -1,6 +1,6 @@
-package com.miqu3iasg.process_orchestrator_service.domain.process;
+package com.miqu3iasg.process_orchestrator_service.domain.model;
 
-import com.miqu3iasg.process_orchestrator_service.domain.process.exceptions.IllegalTransitionException;
+import com.miqu3iasg.process_orchestrator_service.domain.exception.IllegalTransitionException;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -153,5 +153,4 @@ public enum ProcessStep {
 	public String toString () {
 		return String.format("%s(%s)", name(), description);
 	}
-
 }

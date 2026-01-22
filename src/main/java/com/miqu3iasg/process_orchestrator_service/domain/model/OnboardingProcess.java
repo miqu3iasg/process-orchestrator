@@ -1,6 +1,6 @@
-package com.miqu3iasg.process_orchestrator_service.domain.process;
+package com.miqu3iasg.process_orchestrator_service.domain.model;
 
-import com.miqu3iasg.process_orchestrator_service.domain.process.event.ProcessEvent;
+import com.miqu3iasg.process_orchestrator_service.domain.event.ProcessEvent;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -122,11 +122,13 @@ public class OnboardingProcess {
 		validateCanModify();
 
 		Objects.requireNonNull(reason, "Cancellation reason cannot be null");
+
 		applyEvent(ProcessEvent.cancelled(reason));
 	}
 
 	public void pause (String reason) {
 		validateCanModify();
+
 		applyEvent(ProcessEvent.paused(reason));
 	}
 
@@ -134,6 +136,7 @@ public class OnboardingProcess {
 		if (processState != ProcessState.RUNNING || !isPaused()) {
 			throw new IllegalStateException("Process is not paused");
 		}
+
 		applyEvent(ProcessEvent.resumed());
 	}
 
@@ -226,7 +229,9 @@ public class OnboardingProcess {
 			createdAt,
 			updatedAt,
 			getDuration(),
-			events.size()
+			events.size(),
+			isTerminal(),
+			isPaused()
 		);
 	}
 
@@ -284,7 +289,7 @@ public class OnboardingProcess {
 	private void validateCanModify () {
 		if (isTerminal()) {
 			throw new IllegalStateException(
-				"Cannot modify process in terminal state: " + processState
+				"Cannot modify process in terminal processState: " + processState
 			);
 		}
 	}
@@ -338,10 +343,13 @@ public class OnboardingProcess {
 
 		public Builder maxProcessDuration (Duration maxProcessDuration) {
 			Objects.requireNonNull(maxProcessDuration, "Max duration cannot be null");
+
 			if (maxProcessDuration.isNegative()) {
 				throw new IllegalArgumentException("Max duration cannot be negative");
 			}
+
 			this.maxProcessDuration = maxProcessDuration;
+
 			return this;
 		}
 
@@ -353,7 +361,7 @@ public class OnboardingProcess {
 	@Override
 	public String toString () {
 		return String.format(
-			"OnboardingProcess[id=%s, type=%s, state=%s, step=%s, retries=%d, events=%d]",
+			"OnboardingProcess[id=%s, type=%s, processState=%s, step=%s, retries=%d, events=%d]",
 			processId,
 			processType,
 			processState,

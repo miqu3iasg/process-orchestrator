@@ -1,6 +1,4 @@
-package com.miqu3iasg.process_orchestrator_service.utils;
-
-import com.miqu3iasg.process_orchestrator_service.domain.process.event.ProcessEvent;
+package com.miqu3iasg.process_orchestrator_service.domain.event;
 
 class ProcessEventUtils {
 

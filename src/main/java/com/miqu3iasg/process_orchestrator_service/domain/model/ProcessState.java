@@ -1,4 +1,4 @@
-package com.miqu3iasg.process_orchestrator_service.domain.process;
+package com.miqu3iasg.process_orchestrator_service.domain.model;
 
 import java.util.EnumSet;
 import java.util.Objects;
@@ -47,7 +47,7 @@ public enum ProcessState {
 	public abstract Set<ProcessState> validTransitions ();
 
 	public boolean canTransitionTo (ProcessState target) {
-		Objects.requireNonNull(target, "target state must not be null");
+		Objects.requireNonNull(target, "target processState must not be null");
 
 		return validTransitions().contains(target);
 	}
