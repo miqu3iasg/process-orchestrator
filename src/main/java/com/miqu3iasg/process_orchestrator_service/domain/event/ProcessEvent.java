@@ -1,10 +1,27 @@
 package com.miqu3iasg.process_orchestrator_service.domain.event;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessStep;
 
 import java.time.Instant;
 import java.util.Objects;
 
+@JsonTypeInfo(
+	use = JsonTypeInfo.Id.NAME,
+	include = JsonTypeInfo.As.PROPERTY,
+	property = "@type"
+)
+@JsonSubTypes({
+	@JsonSubTypes.Type(value = ProcessEvent.ProcessStarted.class, name = "process_started"),
+	@JsonSubTypes.Type(value = ProcessEvent.StepAdvanced.class, name = "step_advanced"),
+	@JsonSubTypes.Type(value = ProcessEvent.ProcessFailed.class, name = "process_failed"),
+	@JsonSubTypes.Type(value = ProcessEvent.ProcessCompleted.class, name = "process_completed"),
+	@JsonSubTypes.Type(value = ProcessEvent.ProcessCancelled.class, name = "process_cancelled"),
+	@JsonSubTypes.Type(value = ProcessEvent.ProcessPaused.class, name = "process_paused"),
+	@JsonSubTypes.Type(value = ProcessEvent.ProcessResumed.class, name = "process_resumed"),
+	@JsonSubTypes.Type(value = ProcessEvent.RetryScheduled.class, name = "retry_scheduled")
+})
 public sealed interface ProcessEvent permits
 	ProcessEvent.ProcessCancelled,
 	ProcessEvent.ProcessCompleted,
@@ -28,9 +45,11 @@ public sealed interface ProcessEvent permits
 
 	static ProcessEvent failed (String reason) {
 		Objects.requireNonNull(reason, "Failure reason cannot be null");
+
 		if (reason.trim().isEmpty()) {
 			throw new IllegalArgumentException("Failure reason cannot be empty");
 		}
+
 		return new ProcessFailed(reason, Instant.now());
 	}
 
@@ -59,9 +78,11 @@ public sealed interface ProcessEvent permits
 
 	static ProcessEvent retryScheduled (String reason, int attemptNumber) {
 		Objects.requireNonNull(reason, "Retry reason cannot be null");
+
 		if (attemptNumber < 1) {
 			throw new IllegalArgumentException("Attempt number must be positive");
 		}
+
 		return new RetryScheduled(reason, attemptNumber, Instant.now());
 	}
 
