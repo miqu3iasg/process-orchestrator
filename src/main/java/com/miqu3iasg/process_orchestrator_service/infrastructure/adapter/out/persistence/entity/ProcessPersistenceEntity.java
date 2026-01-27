@@ -12,7 +12,6 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -52,7 +51,7 @@ public class ProcessPersistenceEntity {
 	@Column(name = "max_retries", nullable = false)
 	private int maxRetries;
 
-	@Column(name = "max_process_duration_seconds", nullable = false)
+	@Column(name = "max_process_duration_in_seconds", nullable = false)
 	private long maxProcessDurationInSeconds;
 
 	@Convert(converter = ProcessEventListConverter.class)

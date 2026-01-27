@@ -20,14 +20,15 @@ public class OnboardingProcess {
 	private int retryCount;
 	private final List<ProcessEvent> events;
 	private final int maxRetries;
-	private final Duration maxProcessDuration;
+
+	private final long maxProcessDurationInSeconds;
 
 	private OnboardingProcess (Builder builder) {
 		this.processId = builder.processId != null ? builder.processId : UUID.randomUUID();
 		this.processType = Objects.requireNonNull(builder.processType, "ProcessType cannot be null");
 		this.createdAt = builder.createdAt != null ? builder.createdAt : Instant.now();
 		this.maxRetries = builder.maxRetries;
-		this.maxProcessDuration = builder.maxProcessDuration;
+		this.maxProcessDurationInSeconds = builder.maxProcessDurationInSeconds;
 
 		this.processState = ProcessState.RUNNING;
 		this.currentStep = ProcessStep.STARTED;
@@ -38,6 +39,36 @@ public class OnboardingProcess {
 		this.events = new ArrayList<>();
 
 		applyEvent(ProcessEvent.started());
+	}
+
+	private OnboardingProcess (
+		UUID processId,
+		ProcessType processType,
+		Instant createdAt,
+		int maxRetries,
+		long maxProcessDurationInSeconds
+	) {
+		this.processId = Objects.requireNonNull(processId, "processId cannot be null");
+		this.processType = Objects.requireNonNull(processType, "processType cannot be null");
+		this.createdAt = Objects.requireNonNull(createdAt, "createdAt cannot be null");
+
+		if (maxRetries < 0) {
+			throw new IllegalArgumentException("maxRetries cannot be negative");
+		}
+		if (maxProcessDurationInSeconds < 0) {
+			throw new IllegalArgumentException("maxProcessDurationInSeconds cannot be negative");
+		}
+
+		this.maxRetries = maxRetries;
+		this.maxProcessDurationInSeconds = maxProcessDurationInSeconds;
+
+		this.processState = null;
+		this.currentStep = null;
+		this.stateChangedAt = null;
+		this.updatedAt = null;
+		this.retryCount = 0;
+
+		this.events = new ArrayList<>();
 	}
 
 	public static OnboardingProcess fromEvents (
@@ -53,6 +84,37 @@ public class OnboardingProcess {
 		process.events.clear();
 
 		events.forEach(process::applyEvent);
+
+		return process;
+	}
+
+	public static OnboardingProcess rehydrate (
+		UUID processId,
+		ProcessType processType,
+		Instant createdAt,
+		ProcessState processState,
+		ProcessStep currentStep,
+		Instant stateChangedAt,
+		Instant updatedAt,
+		int retryCount,
+		int maxRetries,
+		long maxProcessDurationInSeconds,
+		List<ProcessEvent> events
+	) {
+		OnboardingProcess process = new OnboardingProcess(
+			processId,
+			processType,
+			createdAt,
+			maxRetries,
+			maxProcessDurationInSeconds
+		);
+
+		process.processState = processState;
+		process.currentStep = currentStep;
+		process.stateChangedAt = stateChangedAt;
+		process.updatedAt = updatedAt;
+		process.retryCount = retryCount;
+		process.events.addAll(events);
 
 		return process;
 	}
@@ -191,6 +253,14 @@ public class OnboardingProcess {
 		return Duration.between(stateChangedAt, Instant.now());
 	}
 
+	public int getMaxRetries () {
+		return maxRetries;
+	}
+
+	public long getMaxProcessDurationInSeconds () {
+		return maxProcessDurationInSeconds;
+	}
+
 	public boolean isTerminal () {
 		return processState.isTerminal();
 	}
@@ -215,7 +285,7 @@ public class OnboardingProcess {
 	}
 
 	public boolean isExpired () {
-		return getDuration().compareTo(maxProcessDuration) > 0;
+		return getDuration().compareTo(Duration.ofSeconds(maxProcessDurationInSeconds)) > 0;
 	}
 
 	public ProcessSnapshot snapshot () {
@@ -300,7 +370,7 @@ public class OnboardingProcess {
 				String.format(
 					"Process expired. Duration: %s, Max allowed: %s",
 					getDuration(),
-					maxProcessDuration
+					maxProcessDurationInSeconds
 				)
 			);
 		}
@@ -316,7 +386,7 @@ public class OnboardingProcess {
 		private ProcessType processType;
 		private Instant createdAt;
 		private int maxRetries = 3;
-		private Duration maxProcessDuration = Duration.ofHours(24);
+		private long maxProcessDurationInSeconds;
 
 		public Builder processId (UUID processId) {
 			this.processId = processId;
@@ -341,14 +411,12 @@ public class OnboardingProcess {
 			return this;
 		}
 
-		public Builder maxProcessDuration (Duration maxProcessDuration) {
-			Objects.requireNonNull(maxProcessDuration, "Max duration cannot be null");
-
-			if (maxProcessDuration.isNegative()) {
+		public Builder maxProcessDurationInSeconds (long maxProcessDurationInSeconds) {
+			if (maxProcessDurationInSeconds < 0) {
 				throw new IllegalArgumentException("Max duration cannot be negative");
 			}
 
-			this.maxProcessDuration = maxProcessDuration;
+			this.maxProcessDurationInSeconds = maxProcessDurationInSeconds;
 
 			return this;
 		}
