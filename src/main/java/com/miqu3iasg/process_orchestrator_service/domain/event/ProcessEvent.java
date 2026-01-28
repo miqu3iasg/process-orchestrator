@@ -34,8 +34,8 @@ public sealed interface ProcessEvent permits
 
 	Instant occurredAt ();
 
-	static ProcessEvent started () {
-		return new ProcessStarted(Instant.now());
+	static ProcessEvent started (Instant occurredAt) {
+		return new ProcessStarted(occurredAt);
 	}
 
 	static ProcessEvent stepAdvanced (ProcessStep step) {
@@ -50,7 +50,7 @@ public sealed interface ProcessEvent permits
 			throw new IllegalArgumentException("Failure reason cannot be empty");
 		}
 
-		return new ProcessFailed(reason, Instant.now());
+		return new ProcessFailed(reason, 0, Instant.now());
 	}
 
 	static ProcessEvent completed () {
@@ -90,11 +90,6 @@ public sealed interface ProcessEvent permits
 		public ProcessStarted {
 			Objects.requireNonNull(occurredAt, "Occurred timestamp cannot be null");
 		}
-
-		@Override
-		public String toString () {
-			return String.format("ProcessStarted[at=%s]", occurredAt);
-		}
 	}
 
 	record StepAdvanced(ProcessStep step,
@@ -103,15 +98,13 @@ public sealed interface ProcessEvent permits
 			Objects.requireNonNull(step, "Step cannot be null");
 			Objects.requireNonNull(occurredAt, "Occurred timestamp cannot be null");
 		}
-
-		@Override
-		public String toString () {
-			return String.format("StepAdvanced[step=%s, at=%s]", step, occurredAt);
-		}
 	}
 
-	record ProcessFailed(String reason,
-	                     Instant occurredAt) implements ProcessEvent {
+	record ProcessFailed(
+		String reason,
+		int retryCount,
+		Instant occurredAt
+	) implements ProcessEvent {
 		public ProcessFailed {
 			Objects.requireNonNull(reason, "Reason cannot be null");
 			Objects.requireNonNull(occurredAt, "Occurred timestamp cannot be null");
@@ -120,21 +113,11 @@ public sealed interface ProcessEvent permits
 				throw new IllegalArgumentException("Reason cannot be empty");
 			}
 		}
-
-		@Override
-		public String toString () {
-			return String.format("ProcessFailed[reason='%s', at=%s]", reason, occurredAt);
-		}
 	}
 
 	record ProcessCompleted(Instant occurredAt) implements ProcessEvent {
 		public ProcessCompleted {
 			Objects.requireNonNull(occurredAt, "Occurred timestamp cannot be null");
-		}
-
-		@Override
-		public String toString () {
-			return String.format("ProcessCompleted[at=%s]", occurredAt);
 		}
 	}
 
@@ -148,11 +131,6 @@ public sealed interface ProcessEvent permits
 				throw new IllegalArgumentException("Reason cannot be empty");
 			}
 		}
-
-		@Override
-		public String toString () {
-			return String.format("ProcessCancelled[reason='%s', at=%s]", reason, occurredAt);
-		}
 	}
 
 	record ProcessPaused(
@@ -163,21 +141,11 @@ public sealed interface ProcessEvent permits
 			Objects.requireNonNull(reason, "Reason cannot be null");
 			Objects.requireNonNull(occurredAt, "Occurred timestamp cannot be null");
 		}
-
-		@Override
-		public String toString () {
-			return String.format("ProcessPaused[reason='%s', at=%s]", reason, occurredAt);
-		}
 	}
 
 	record ProcessResumed(Instant occurredAt) implements ProcessEvent {
 		public ProcessResumed {
 			Objects.requireNonNull(occurredAt, "Occurred timestamp cannot be null");
-		}
-
-		@Override
-		public String toString () {
-			return String.format("ProcessResumed[at=%s]", occurredAt);
 		}
 	}
 
@@ -193,16 +161,6 @@ public sealed interface ProcessEvent permits
 			if (attemptNumber < 1) {
 				throw new IllegalArgumentException("Attempt number must be positive");
 			}
-		}
-
-		@Override
-		public String toString () {
-			return String.format(
-				"RetryScheduled[attempt=%d, reason='%s', at=%s]",
-				attemptNumber,
-				reason,
-				occurredAt
-			);
 		}
 	}
 }

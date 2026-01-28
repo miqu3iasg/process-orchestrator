@@ -20,7 +20,8 @@ import java.util.UUID;
 	indexes = {
 		@Index(name = "idx_process_state", columnList = "process_state"),
 		@Index(name = "idx_process_type", columnList = "process_type"),
-		@Index(name = "idx_state_type_created", columnList = "process_state, process_type, created_at")
+		@Index(name = "idx_created_at", columnList = "created_at"),
+		@Index(name = "idx_state_type", columnList = "process_state, process_type")
 	}
 )
 @Access(AccessType.FIELD)
@@ -55,8 +56,18 @@ public class ProcessPersistenceEntity {
 	private long maxProcessDurationInSeconds;
 
 	@Convert(converter = ProcessEventListConverter.class)
-	@Column(name = "process_event_list", columnDefinition = "jsonb", nullable = false)
+	@Column(name = "events", columnDefinition = "jsonb", nullable = false)
 	private List<ProcessEvent> events = new ArrayList<>();
+
+	@Convert(converter = ProcessEventListConverter.class)
+	@Column(name = "uncommitted_events", columnDefinition = "jsonb", nullable = false)
+	private List<ProcessEvent> uncommittedEvents = new ArrayList<>();
+
+	@Column(name = "correlation_id", nullable = false)
+	private String correlationId;
+
+	@Column(name = "paused", nullable = false)
+	private boolean paused;
 
 	@Version
 	@Column(name = "version", nullable = false)
@@ -77,27 +88,35 @@ public class ProcessPersistenceEntity {
 	public ProcessPersistenceEntity (
 		UUID processId,
 		ProcessType processType,
-		Instant createdAt,
 		ProcessState processState,
 		ProcessStep currentStep,
 		Instant stateChangedAt,
-		Instant updatedAt,
 		int retryCount,
-		List<ProcessEvent> events,
 		int maxRetries,
-		long maxProcessDurationInSeconds
+		long maxProcessDurationInSeconds,
+		List<ProcessEvent> events,
+		List<ProcessEvent> uncommittedEvents,
+		String correlationId,
+		boolean paused,
+		Long version,
+		Instant createdAt,
+		Instant updatedAt
 	) {
 		this.processId = processId;
 		this.processType = processType;
-		this.createdAt = createdAt;
 		this.processState = processState;
 		this.currentStep = currentStep;
 		this.stateChangedAt = stateChangedAt;
-		this.updatedAt = updatedAt;
 		this.retryCount = retryCount;
-		this.events = events;
 		this.maxRetries = maxRetries;
 		this.maxProcessDurationInSeconds = maxProcessDurationInSeconds;
+		this.events = events;
+		this.uncommittedEvents = uncommittedEvents;
+		this.correlationId = correlationId;
+		this.paused = paused;
+		this.version = version;
+		this.createdAt = createdAt;
+		this.updatedAt = updatedAt;
 	}
 
 	public UUID getProcessId () {
@@ -170,6 +189,22 @@ public class ProcessPersistenceEntity {
 
 	public void setEvents (List<ProcessEvent> events) {
 		this.events = events;
+	}
+
+	public List<ProcessEvent> getUncommittedEvents () {
+		return uncommittedEvents;
+	}
+
+	public String getCorrelationId () {
+		return correlationId;
+	}
+
+	public boolean isPaused () {
+		return paused;
+	}
+
+	public void setPaused (boolean paused) {
+		this.paused = paused;
 	}
 
 	public Long getVersion () {

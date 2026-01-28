@@ -11,6 +11,7 @@ public class ProcessPersistenceEntityMapper {
 		return OnboardingProcess.rehydrate(
 			processPersistenceEntity.getProcessId(),
 			processPersistenceEntity.getProcessType(),
+			processPersistenceEntity.getCorrelationId(),
 			processPersistenceEntity.getCreatedAt(),
 			processPersistenceEntity.getProcessState(),
 			processPersistenceEntity.getCurrentStep(),
@@ -19,6 +20,7 @@ public class ProcessPersistenceEntityMapper {
 			processPersistenceEntity.getRetryCount(),
 			processPersistenceEntity.getMaxRetries(),
 			processPersistenceEntity.getMaxProcessDurationInSeconds(),
+			processPersistenceEntity.isPaused(),
 			processPersistenceEntity.getEvents()
 		);
 	}
@@ -27,15 +29,19 @@ public class ProcessPersistenceEntityMapper {
 		return new ProcessPersistenceEntity(
 			onboardingProcess.getProcessId(),
 			onboardingProcess.getProcessType(),
-			onboardingProcess.getCreatedAt(),
 			onboardingProcess.getProcessState(),
 			onboardingProcess.getCurrentStep(),
 			onboardingProcess.getStateChangedAt(),
-			onboardingProcess.getUpdatedAt(),
 			onboardingProcess.getRetryCount(),
-			onboardingProcess.getEvents(),
 			onboardingProcess.getMaxRetries(),
-			onboardingProcess.getMaxProcessDurationInSeconds()
+			onboardingProcess.getMaxProcessDurationInSeconds(),
+			onboardingProcess.getEvents(),
+			onboardingProcess.getUncommittedEvents(),
+			onboardingProcess.getCorrelationId(),
+			onboardingProcess.isPaused(),
+			null,
+			onboardingProcess.getCreatedAt(),
+			onboardingProcess.getUpdatedAt()
 		);
 	}
 }

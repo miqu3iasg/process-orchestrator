@@ -19,12 +19,15 @@ public class OnboardingProcess {
 	private Instant updatedAt;
 	private int retryCount;
 	private final List<ProcessEvent> events;
+	private final List<ProcessEvent> uncommittedEvents;
+	private final String correlationId;
+	private boolean paused;
 	private final int maxRetries;
-
 	private final long maxProcessDurationInSeconds;
 
 	private OnboardingProcess (Builder builder) {
 		this.processId = builder.processId != null ? builder.processId : UUID.randomUUID();
+		this.correlationId = Objects.requireNonNull(builder.correlationId, "correlationId cannot be null");
 		this.processType = Objects.requireNonNull(builder.processType, "ProcessType cannot be null");
 		this.createdAt = builder.createdAt != null ? builder.createdAt : Instant.now();
 		this.maxRetries = builder.maxRetries;
@@ -37,26 +40,30 @@ public class OnboardingProcess {
 		this.retryCount = 0;
 
 		this.events = new ArrayList<>();
+		this.uncommittedEvents = new ArrayList<>();
+		this.paused = false;
 
-		applyEvent(ProcessEvent.started());
+		applyEvent(ProcessEvent.started(this.createdAt));
 	}
 
 	private OnboardingProcess (
 		UUID processId,
 		ProcessType processType,
+		String correlationId,
 		Instant createdAt,
 		int maxRetries,
 		long maxProcessDurationInSeconds
 	) {
 		this.processId = Objects.requireNonNull(processId, "processId cannot be null");
 		this.processType = Objects.requireNonNull(processType, "processType cannot be null");
+		this.correlationId = Objects.requireNonNull(correlationId, "correlationId cannot be null");
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt cannot be null");
 
 		if (maxRetries < 0) {
 			throw new IllegalArgumentException("maxRetries cannot be negative");
 		}
-		if (maxProcessDurationInSeconds < 0) {
-			throw new IllegalArgumentException("maxProcessDurationInSeconds cannot be negative");
+		if (maxProcessDurationInSeconds <= 0) {
+			throw new IllegalArgumentException("maxProcessDurationInSeconds must be > 0");
 		}
 
 		this.maxRetries = maxRetries;
@@ -67,21 +74,26 @@ public class OnboardingProcess {
 		this.stateChangedAt = null;
 		this.updatedAt = null;
 		this.retryCount = 0;
+		this.paused = false;
 
 		this.events = new ArrayList<>();
+		this.uncommittedEvents = new ArrayList<>();
 	}
 
 	public static OnboardingProcess fromEvents (
 		UUID processId,
 		ProcessType processType,
+		String correlationId,
 		List<ProcessEvent> events
 	) {
 		OnboardingProcess process = builder()
 			.processId(processId)
 			.processType(processType)
+			.correlationId(correlationId)
 			.build();
 
 		process.events.clear();
+		process.uncommittedEvents.clear();
 
 		events.forEach(process::applyEvent);
 
@@ -91,6 +103,7 @@ public class OnboardingProcess {
 	public static OnboardingProcess rehydrate (
 		UUID processId,
 		ProcessType processType,
+		String correlationId,
 		Instant createdAt,
 		ProcessState processState,
 		ProcessStep currentStep,
@@ -99,11 +112,13 @@ public class OnboardingProcess {
 		int retryCount,
 		int maxRetries,
 		long maxProcessDurationInSeconds,
+		boolean paused,
 		List<ProcessEvent> events
 	) {
 		OnboardingProcess process = new OnboardingProcess(
 			processId,
 			processType,
+			correlationId,
 			createdAt,
 			maxRetries,
 			maxProcessDurationInSeconds
@@ -114,6 +129,7 @@ public class OnboardingProcess {
 		process.stateChangedAt = stateChangedAt;
 		process.updatedAt = updatedAt;
 		process.retryCount = retryCount;
+		process.paused = paused;
 		process.events.addAll(events);
 
 		return process;
@@ -238,6 +254,22 @@ public class OnboardingProcess {
 		return List.copyOf(events);
 	}
 
+	public List<ProcessEvent> getUncommittedEvents () {
+		return List.copyOf(uncommittedEvents);
+	}
+
+	public void markEventsAsCommitted () {
+		uncommittedEvents.clear();
+	}
+
+	public String getCorrelationId () {
+		return correlationId;
+	}
+
+	public boolean isPaused () {
+		return paused;
+	}
+
 	public <T extends ProcessEvent> List<T> getEventsOfType (Class<T> eventType) {
 		return events.stream()
 			.filter(eventType::isInstance)
@@ -273,13 +305,6 @@ public class OnboardingProcess {
 		return processState == ProcessState.FAILED;
 	}
 
-	public boolean isPaused () {
-		return events.stream()
-			.reduce((first, second) -> second)
-			.filter(e -> e instanceof ProcessEvent.ProcessPaused)
-			.isPresent();
-	}
-
 	public boolean canRetry () {
 		return retryCount < maxRetries && !isTerminal();
 	}
@@ -309,6 +334,7 @@ public class OnboardingProcess {
 		Objects.requireNonNull(event, "Event cannot be null");
 
 		events.add(event);
+		uncommittedEvents.add(event);
 
 		switch (event) {
 			case ProcessEvent.ProcessStarted e -> {
@@ -340,10 +366,12 @@ public class OnboardingProcess {
 			}
 
 			case ProcessEvent.ProcessPaused e -> {
+				this.paused = true;
 				this.updatedAt = e.occurredAt();
 			}
 
 			case ProcessEvent.ProcessResumed e -> {
+				this.paused = false;
 				this.updatedAt = e.occurredAt();
 			}
 
@@ -387,6 +415,7 @@ public class OnboardingProcess {
 		private Instant createdAt;
 		private int maxRetries = 3;
 		private long maxProcessDurationInSeconds;
+		private String correlationId;
 
 		public Builder processId (UUID processId) {
 			this.processId = processId;
@@ -412,12 +441,17 @@ public class OnboardingProcess {
 		}
 
 		public Builder maxProcessDurationInSeconds (long maxProcessDurationInSeconds) {
-			if (maxProcessDurationInSeconds < 0) {
+			if (maxProcessDurationInSeconds <= 0) {
 				throw new IllegalArgumentException("Max duration cannot be negative");
 			}
 
 			this.maxProcessDurationInSeconds = maxProcessDurationInSeconds;
 
+			return this;
+		}
+
+		public Builder correlationId (String correlationId) {
+			this.correlationId = correlationId;
 			return this;
 		}
 
@@ -429,13 +463,14 @@ public class OnboardingProcess {
 	@Override
 	public String toString () {
 		return String.format(
-			"OnboardingProcess[id=%s, type=%s, processState=%s, step=%s, retries=%d, events=%d]",
+			"OnboardingProcess[id=%s, type=%s, processState=%s, step=%s, retries=%d, events=%d, paused=%s]",
 			processId,
 			processType,
 			processState,
 			currentStep,
 			retryCount,
-			events.size()
+			events.size(),
+			paused
 		);
 	}
 }

@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
-@Converter(autoApply = false)
+@Converter
 public class ProcessEventListConverter implements AttributeConverter<List<ProcessEvent>, String> {
 	private static final Logger log = LoggerFactory.getLogger(ProcessEventListConverter.class);
 	private static final TypeReference<List<ProcessEvent>> TYPE_REF = new TypeReference<>() { };
