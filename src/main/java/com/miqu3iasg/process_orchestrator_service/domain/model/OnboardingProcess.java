@@ -166,6 +166,7 @@ public class OnboardingProcess {
 		validateCanModify();
 
 		Objects.requireNonNull(reason, "Failure reason cannot be null");
+
 		if (reason.trim().isEmpty()) {
 			throw new IllegalArgumentException("Failure reason cannot be empty");
 		}

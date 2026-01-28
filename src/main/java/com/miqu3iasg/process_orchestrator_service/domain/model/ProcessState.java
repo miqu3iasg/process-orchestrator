@@ -25,13 +25,6 @@ public enum ProcessState {
 		public Set<ProcessState> validTransitions () {
 			return EnumSet.noneOf(ProcessState.class);
 		}
-	},
-
-	PAUSED("Paused") {
-		@Override
-		public Set<ProcessState> validTransitions () {
-			return EnumSet.noneOf(ProcessState.class);
-		}
 	};
 
 	private final String description;
