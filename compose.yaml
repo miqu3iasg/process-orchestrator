@@ -9,18 +9,45 @@ services:
       - "5433:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  rabbitmq:
-    image: rabbitmq:3-management
+  localstack:
+    image: localstack/localstack:latest
+    container_name: onboarding-localstack
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      SERVICES: sns,sqs
+      DEBUG: 1
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "4566:4566"  # LocalStack endpoint
+      - "4571:4571"  # LocalStack dashboard
     volumes:
-      - rabbitmq-data:/var/lib/rabbitmq
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:4566/_localstack/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  awscli:
+    image: amazon/aws-cli:latest
+    container_name: onboarding-awscli
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION}
+    entrypoint: /bin/sh
+    command: -c "tail -f /dev/null"
+    depends_on:
+      - localstack
 
 volumes:
   postgres-data:
-  rabbitmq-data:
+  localstack-data:
+
+networks:
+  default:
+    name: onboarding-network
