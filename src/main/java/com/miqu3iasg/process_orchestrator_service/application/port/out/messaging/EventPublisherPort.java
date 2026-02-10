@@ -1,11 +1,11 @@
 package com.miqu3iasg.process_orchestrator_service.application.port.out.messaging;
 
-import com.miqu3iasg.process_orchestrator_service.application.event.ProcessDomainEvent;
+import com.miqu3iasg.process_orchestrator_service.domain.event.ProcessEvent;
 
 import java.util.List;
 
 public interface EventPublisherPort {
-	void publish (ProcessDomainEvent event);
+	void publish (ProcessEvent event);
 
-	void publishAll (List<ProcessDomainEvent> events);
+	void publishAll (List<ProcessEvent> events);
 }

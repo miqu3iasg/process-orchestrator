@@ -1,4 +1,4 @@
-package com.miqu3iasg.process_orchestrator_service.application.event;
+package com.miqu3iasg.process_orchestrator_service.domain.event;
 
 import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessStep;
 import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessType;

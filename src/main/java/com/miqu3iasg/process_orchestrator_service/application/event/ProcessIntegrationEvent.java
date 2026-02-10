@@ -1,4 +1,4 @@
-package com.miqu3iasg.process_orchestrator_service.domain.event;
+package com.miqu3iasg.process_orchestrator_service.application.event;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;

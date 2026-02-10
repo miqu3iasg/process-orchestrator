@@ -3,8 +3,8 @@ package com.miqu3iasg.process_orchestrator_service.application.command;
 import java.util.Objects;
 import java.util.UUID;
 
-public record GetProcessCommand(UUID processId) {
-	public GetProcessCommand {
+public record GetProcessQuery(UUID processId) {
+	public GetProcessQuery {
 		Objects.requireNonNull(processId);
 	}
 }

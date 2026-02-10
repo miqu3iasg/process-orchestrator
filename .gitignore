@@ -19,10 +19,6 @@ target/
 *.iml
 *.ipr
 
-### properties ###
-*.properties
-**/*.properties
-
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/

@@ -1,6 +1,6 @@
 package com.miqu3iasg.process_orchestrator_service.application.port.out.persistence;
 
-import com.miqu3iasg.process_orchestrator_service.domain.model.OnboardingProcess;
+import com.miqu3iasg.process_orchestrator_service.domain.model.Process;
 import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessState;
 import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessType;
 
@@ -10,17 +10,19 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ProcessRepositoryPort {
-	OnboardingProcess save (OnboardingProcess process);
+	Process save (Process process);
 
-	Optional<OnboardingProcess> findById (UUID processId);
+	Optional<Process> findById (UUID processId);
 
-	List<OnboardingProcess> findByType (ProcessType type);
+	Optional<Process> findByCorrelationId (String correlationId);
 
-	List<OnboardingProcess> findByState (ProcessState state);
+	List<Process> findByType (ProcessType type);
 
-	List<OnboardingProcess> findByStateAndType (ProcessState state, ProcessType type);
+	List<Process> findByState (ProcessState state);
 
-	List<OnboardingProcess> findStaleProcesses (ProcessState state, Instant before);
+	List<Process> findByStateAndType (ProcessState state, ProcessType type);
+
+	List<Process> findStaleProcesses (ProcessState state, Instant before);
 
 	boolean existsById (UUID processId);
 

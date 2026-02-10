@@ -1,25 +1,34 @@
 package com.miqu3iasg.process_orchestrator_service.application.command;
 
+import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessType;
+
 import java.util.Objects;
 
-public record StartOnboardingCommand(
+public record StartProcessCommand(
 	int maxRetries,
 	long maxProcessDurationInSeconds,
-	String correlationId
+	String correlationId,
+	ProcessType processType
 ) {
-	public StartOnboardingCommand {
+	public StartProcessCommand {
 		if (maxRetries < 0) {
-			throw new IllegalArgumentException("maxRetries must be >= 0");
+			throw new IllegalArgumentException(
+				"Max retries cannot be negative: " + maxRetries
+			);
 		}
 
 		if (maxProcessDurationInSeconds <= 0) {
-			throw new IllegalArgumentException("maxProcessDurationInSeconds must be > 0");
+			throw new IllegalArgumentException(
+				"Max process duration must be positive: " + maxProcessDurationInSeconds
+			);
 		}
 
-		Objects.requireNonNull(correlationId);
+		if (correlationId == null || correlationId.isBlank()) {
+			throw new IllegalArgumentException("Correlation ID cannot be null or empty");
+		}
 
-		if (correlationId.trim().isEmpty()) {
-			throw new IllegalArgumentException("correlationId cannot be empty");
+		if (processType() == null) {
+			throw new IllegalArgumentException("Process type cannot be null");
 		}
 	}
 }

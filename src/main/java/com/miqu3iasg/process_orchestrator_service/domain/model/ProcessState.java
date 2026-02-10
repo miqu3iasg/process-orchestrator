@@ -5,6 +5,12 @@ import java.util.Objects;
 import java.util.Set;
 
 public enum ProcessState {
+	PENDING("Pending") {
+		@Override
+		public Set<ProcessState> validTransitions () {
+			return EnumSet.of(COMPLETED, FAILED);
+		}
+	},
 
 	RUNNING("In execution") {
 		@Override

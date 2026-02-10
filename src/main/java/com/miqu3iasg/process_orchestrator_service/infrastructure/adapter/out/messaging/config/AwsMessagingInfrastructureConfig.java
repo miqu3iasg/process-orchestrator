@@ -13,8 +13,8 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration
-public class AwsMessagingInfrastructureConfiguration {
-	private static final Logger log = LoggerFactory.getLogger(AwsMessagingInfrastructureConfiguration.class);
+public class AwsMessagingInfrastructureConfig {
+	private static final Logger log = LoggerFactory.getLogger(AwsMessagingInfrastructureConfig.class);
 
 	private final AwsMessagingProperties properties;
 	private final SnsTopicManager topicManager;
@@ -29,7 +29,7 @@ public class AwsMessagingInfrastructureConfiguration {
 
 	private volatile boolean initialized = false;
 
-	public AwsMessagingInfrastructureConfiguration (
+	public AwsMessagingInfrastructureConfig (
 		AwsMessagingProperties properties,
 		SnsTopicManager topicManager,
 		SqsQueueManager queueManager,

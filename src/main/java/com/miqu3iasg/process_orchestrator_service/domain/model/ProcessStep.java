@@ -6,6 +6,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public enum ProcessStep {
+	CREATED("Created"),
 	STARTED("Started"),
 	VALIDATE_DATA("Validate data"),
 	GENERATE_CONTRACT("Contract generation"),
@@ -20,6 +21,7 @@ public enum ProcessStep {
 	static {
 		Map<ProcessStep, Set<ProcessStep>> graph = new EnumMap<>(ProcessStep.class);
 
+		graph.put(CREATED, EnumSet.of(STARTED));
 		graph.put(STARTED, EnumSet.of(VALIDATE_DATA));
 		graph.put(VALIDATE_DATA, EnumSet.of(GENERATE_CONTRACT));
 		graph.put(GENERATE_CONTRACT, EnumSet.of(STORE_DOCUMENT));
@@ -88,7 +90,8 @@ public enum ProcessStep {
 
 	public Optional<ProcessStep> previous () {
 		return switch (this) {
-			case STARTED -> Optional.empty();
+			case CREATED -> Optional.empty();
+			case STARTED -> Optional.of(CREATED);
 			case VALIDATE_DATA -> Optional.of(STARTED);
 			case GENERATE_CONTRACT -> Optional.of(VALIDATE_DATA);
 			case STORE_DOCUMENT -> Optional.of(GENERATE_CONTRACT);

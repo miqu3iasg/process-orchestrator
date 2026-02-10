@@ -12,6 +12,7 @@ public class ProcessNotFoundException extends RuntimeException {
 
 		this.processId = processId;
 	}
+
 	public ProcessNotFoundException (String message, UUID processId) {
 		super(message + processId);
 

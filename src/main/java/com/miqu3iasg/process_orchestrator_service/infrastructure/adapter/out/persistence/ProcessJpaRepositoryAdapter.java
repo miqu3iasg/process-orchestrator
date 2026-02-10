@@ -2,12 +2,12 @@ package com.miqu3iasg.process_orchestrator_service.infrastructure.adapter.out.pe
 
 import com.miqu3iasg.process_orchestrator_service.application.exception.ProcessNotFoundException;
 import com.miqu3iasg.process_orchestrator_service.application.port.out.persistence.ProcessRepositoryPort;
-import com.miqu3iasg.process_orchestrator_service.domain.model.OnboardingProcess;
+import com.miqu3iasg.process_orchestrator_service.domain.model.Process;
 import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessState;
 import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessType;
 import com.miqu3iasg.process_orchestrator_service.infrastructure.adapter.out.persistence.entity.ProcessPersistenceEntity;
 import com.miqu3iasg.process_orchestrator_service.infrastructure.adapter.out.persistence.jpa.ProcessJpaRepository;
-import com.miqu3iasg.process_orchestrator_service.infrastructure.adapter.out.persistence.mapper.ProcessPersistenceEntityMapper;
+import com.miqu3iasg.process_orchestrator_service.infrastructure.adapter.out.persistence.mapper.ProcessMapper;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -17,66 +17,70 @@ import java.util.UUID;
 
 @Component
 public class ProcessJpaRepositoryAdapter implements ProcessRepositoryPort {
-	private final ProcessPersistenceEntityMapper processPersistenceEntityMapper;
 	private final ProcessJpaRepository processJpaRepository;
 
 	public ProcessJpaRepositoryAdapter (
-		ProcessPersistenceEntityMapper processPersistenceEntityMapper,
 		ProcessJpaRepository processJpaRepository
 	) {
-		this.processPersistenceEntityMapper = processPersistenceEntityMapper;
 		this.processJpaRepository = processJpaRepository;
 	}
 
 	@Override
-	public OnboardingProcess save (OnboardingProcess process) {
-		ProcessPersistenceEntity entity = processPersistenceEntityMapper.toPersistenceEntity(process);
+	public Process save (Process process) {
+		ProcessPersistenceEntity entity = ProcessMapper.toPersistenceEntity(process);
 
 		ProcessPersistenceEntity persistedEntity = processJpaRepository.save(entity);
 
-		return processPersistenceEntityMapper.toDomain(persistedEntity);
+		return ProcessMapper.toDomainEntity(persistedEntity);
 	}
 
 	@Override
-	public Optional<OnboardingProcess> findById (UUID processId) {
+	public Optional<Process> findById (UUID processId) {
 		return processJpaRepository
 			.findById(processId)
-			.map(processPersistenceEntityMapper::toDomain);
+			.map(ProcessMapper::toDomainEntity);
 	}
 
 	@Override
-	public List<OnboardingProcess> findByType (ProcessType type) {
+	public Optional<Process> findByCorrelationId (String correlationId) {
+		return processJpaRepository
+			.findByCorrelationId(correlationId)
+			.map(ProcessMapper::toDomainEntity);
+	}
+
+	@Override
+	public List<Process> findByType (ProcessType type) {
 		return processJpaRepository
 			.findByProcessType(type)
 			.stream()
-			.map(processPersistenceEntityMapper::toDomain)
+			.map(ProcessMapper::toDomainEntity)
 			.toList();
 	}
 
 	@Override
-	public List<OnboardingProcess> findByState (ProcessState state) {
+	public List<Process> findByState (ProcessState state) {
 		return processJpaRepository
 			.findByProcessState(state)
 			.stream()
-			.map(processPersistenceEntityMapper::toDomain)
+			.map(ProcessMapper::toDomainEntity)
 			.toList();
 	}
 
 	@Override
-	public List<OnboardingProcess> findByStateAndType (ProcessState state, ProcessType type) {
+	public List<Process> findByStateAndType (ProcessState state, ProcessType type) {
 		return processJpaRepository
 			.findByStateAndType(state, type)
 			.stream()
-			.map(processPersistenceEntityMapper::toDomain)
+			.map(ProcessMapper::toDomainEntity)
 			.toList();
 	}
 
 	@Override
-	public List<OnboardingProcess> findStaleProcesses (ProcessState state, Instant before) {
+	public List<Process> findStaleProcesses (ProcessState state, Instant before) {
 		return processJpaRepository
 			.findStaleProcesses(state, before)
 			.stream()
-			.map(processPersistenceEntityMapper::toDomain)
+			.map(ProcessMapper::toDomainEntity)
 			.toList();
 	}
 
@@ -84,6 +88,7 @@ public class ProcessJpaRepositoryAdapter implements ProcessRepositoryPort {
 	public boolean existsById (UUID processId) {
 		return processJpaRepository.existsByProcessId(processId);
 	}
+
 
 	@Override
 	public void delete (UUID processId) {

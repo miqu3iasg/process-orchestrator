@@ -1,97 +1,165 @@
 package com.miqu3iasg.process_orchestrator_service.application.mapper;
 
-import com.miqu3iasg.process_orchestrator_service.application.event.ProcessDomainEvent;
 import com.miqu3iasg.process_orchestrator_service.domain.event.ProcessEvent;
-import com.miqu3iasg.process_orchestrator_service.domain.model.ProcessType;
-import org.springframework.stereotype.Component;
+import com.miqu3iasg.process_orchestrator_service.application.event.ProcessIntegrationEvent;
 
-import java.util.UUID;
+public final class ProcessEventMapper {
 
-@Component
-public class ProcessEventMapper {
+	private ProcessEventMapper () {
+		throw new UnsupportedOperationException("Utility class cannot be instantiated");
+	}
 
-	public ProcessDomainEvent toIntegrationEvent (
-		ProcessEvent event,
-		UUID processId,
-		ProcessType processType,
-		String correlationId
-	) {
-		return switch (event) {
-			case ProcessEvent.ProcessStarted e ->
-				new ProcessDomainEvent.OnboardingStarted(
-					processId,
-					processType,
-					e.occurredAt(),
-					correlationId
+	public static ProcessIntegrationEvent toIntegrationEvent (ProcessEvent domainEvent) {
+		return switch (domainEvent) {
+			case ProcessEvent.ProcessStarted event ->
+				new ProcessIntegrationEvent.ProcessStarted(
+					event.processId(),
+					event.processType(),
+					event.occurredAt(),
+					event.correlationId()
 				);
 
-			case ProcessEvent.StepAdvanced e -> new ProcessDomainEvent.StepCompleted(
-				processId,
-				processType,
-				e.step().previous().orElse(e.step()), // completed step
-				e.step(), // next step
-				e.occurredAt(),
-				correlationId
-			);
-
-			case ProcessEvent.ProcessCompleted e ->
-				new ProcessDomainEvent.ProcessFinished(
-					processId,
-					processType,
-					e.occurredAt(),
-					correlationId
+			case ProcessEvent.StepAdvanced event ->
+				new ProcessIntegrationEvent.StepAdvanced(
+					event.processId(),
+					event.processType(),
+					event.completedStep(),
+					event.nextStep(),
+					event.occurredAt(),
+					event.correlationId()
 				);
 
-			case ProcessEvent.ProcessFailed e ->
-				new ProcessDomainEvent.ProcessFailedEvent(
-					processId,
-					processType,
-					e.reason(),
-					e.retryCount(),
-					false,
-					e.occurredAt(),
-					correlationId
+			case ProcessEvent.ProcessCompleted event ->
+				new ProcessIntegrationEvent.ProcessCompleted(
+					event.processId(),
+					event.processType(),
+					event.occurredAt(),
+					event.correlationId()
 				);
 
-			case ProcessEvent.ProcessCancelled e ->
-				new ProcessDomainEvent.ProcessCancelledEvent(
-					processId,
-					processType,
-					e.reason(),
-					e.occurredAt(),
-					correlationId
+			case ProcessEvent.ProcessFailed event ->
+				new ProcessIntegrationEvent.ProcessFailed(
+					event.processId(),
+					event.processType(),
+					event.reason(),
+					event.retryCount(),
+					event.canRetry(),
+					event.occurredAt(),
+					event.correlationId()
 				);
 
-			case ProcessEvent.ProcessPaused e ->
-				new ProcessDomainEvent.ProcessPausedEvent(
-					processId,
-					processType,
-					e.reason(),
-					e.occurredAt(),
-					correlationId
+			case ProcessEvent.ProcessCancelled event ->
+				new ProcessIntegrationEvent.ProcessCancelled(
+					event.processId(),
+					event.processType(),
+					event.reason(),
+					event.occurredAt(),
+					event.correlationId()
 				);
 
-			case ProcessEvent.ProcessResumed e ->
-				new ProcessDomainEvent.ProcessResumedEvent(
-					processId,
-					processType,
-					e.occurredAt(),
-					correlationId
+			case ProcessEvent.ProcessPaused event ->
+				new ProcessIntegrationEvent.ProcessPaused(
+					event.processId(),
+					event.processType(),
+					event.reason(),
+					event.occurredAt(),
+					event.correlationId()
 				);
 
-			case ProcessEvent.RetryScheduled e ->
-				new ProcessDomainEvent.ProcessFailedEvent(
-					processId,
-					processType,
-					e.reason(),
-					e.attemptNumber(),
-					true, // canRetry is true for scheduled retries
-					e.occurredAt(),
-					correlationId
+			case ProcessEvent.ProcessResumed event ->
+				new ProcessIntegrationEvent.ProcessResumed(
+					event.processId(),
+					event.processType(),
+					event.occurredAt(),
+					event.correlationId()
 				);
 
-			default ->
-				throw new IllegalArgumentException("Unknown event type: " + event.getClass().getName());
+			case ProcessEvent.RetryScheduled event ->
+				new ProcessIntegrationEvent.RetryScheduled(
+					event.processId(),
+					event.processType(),
+					event.correlationId(),
+					event.reason(),
+					event.attemptNumber(),
+					event.occurredAt()
+				);
+		};
+	}
+
+	public static ProcessEvent toDomainEvent (ProcessIntegrationEvent integrationEvent) {
+		return switch (integrationEvent) {
+			case ProcessIntegrationEvent.ProcessStarted event ->
+				new ProcessEvent.ProcessStarted(
+					event.processId(),
+					event.processType(),
+					event.occurredAt(),
+					event.correlationId()
+				);
+
+			case ProcessIntegrationEvent.StepAdvanced event ->
+				new ProcessEvent.StepAdvanced(
+					event.processId(),
+					event.processType(),
+					event.completedStep(),
+					event.nextStep(),
+					event.occurredAt(),
+					event.correlationId()
+				);
+
+			case ProcessIntegrationEvent.ProcessCompleted event ->
+				new ProcessEvent.ProcessCompleted(
+					event.processId(),
+					event.processType(),
+					event.occurredAt(),
+					event.correlationId()
+				);
+
+			case ProcessIntegrationEvent.ProcessFailed event ->
+				new ProcessEvent.ProcessFailed(
+					event.processId(),
+					event.processType(),
+					event.reason(),
+					event.retryCount(),
+					event.canRetry(),
+					event.occurredAt(),
+					event.correlationId()
+				);
+
+			case ProcessIntegrationEvent.ProcessCancelled event ->
+				new ProcessEvent.ProcessCancelled(
+					event.processId(),
+					event.processType(),
+					event.reason(),
+					event.occurredAt(),
+					event.correlationId()
+				);
+
+			case ProcessIntegrationEvent.ProcessPaused event ->
+				new ProcessEvent.ProcessPaused(
+					event.processId(),
+					event.processType(),
+					event.reason(),
+					event.occurredAt(),
+					event.correlationId()
+				);
+
+			case ProcessIntegrationEvent.ProcessResumed event ->
+				new ProcessEvent.ProcessResumed(
+					event.processId(),
+					event.processType(),
+					event.occurredAt(),
+					event.correlationId()
+				);
+
+			case ProcessIntegrationEvent.RetryScheduled event ->
+				new ProcessEvent.RetryScheduled(
+					event.processId(),
+					event.processType(),
+					event.correlationId(),
+					event.reason(),
+					event.attemptNumber(),
+					event.occurredAt()
+				);
 		};
 	}
 }
