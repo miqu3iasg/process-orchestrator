@@ -1,14 +1,15 @@
 package com.miqu3iasg.process_orchestrator_service.infrastructure.adapter.out.persistence.mapper;
 
-import com.miqu3iasg.process_orchestrator_service.domain.model.OnboardingProcess;
+import com.miqu3iasg.process_orchestrator_service.domain.model.Process;
 import com.miqu3iasg.process_orchestrator_service.infrastructure.adapter.out.persistence.entity.ProcessPersistenceEntity;
 import org.springframework.stereotype.Component;
 
+// TODO: Fix this mapper
 @Component
 public class ProcessPersistenceEntityMapper {
 
-	public OnboardingProcess toDomain (ProcessPersistenceEntity processPersistenceEntity) {
-		return OnboardingProcess.rehydrate(
+	public Process toDomain (ProcessPersistenceEntity processPersistenceEntity) {
+		return Process.rehydrate(
 			processPersistenceEntity.getProcessId(),
 			processPersistenceEntity.getProcessType(),
 			processPersistenceEntity.getCorrelationId(),
@@ -25,23 +26,23 @@ public class ProcessPersistenceEntityMapper {
 		);
 	}
 
-	public ProcessPersistenceEntity toPersistenceEntity (OnboardingProcess onboardingProcess) {
+	public ProcessPersistenceEntity toPersistenceEntity (Process process) {
 		return new ProcessPersistenceEntity(
-			onboardingProcess.getProcessId(),
-			onboardingProcess.getProcessType(),
-			onboardingProcess.getProcessState(),
-			onboardingProcess.getCurrentStep(),
-			onboardingProcess.getStateChangedAt(),
-			onboardingProcess.getRetryCount(),
-			onboardingProcess.getMaxRetries(),
-			onboardingProcess.getMaxProcessDurationInSeconds(),
-			onboardingProcess.getEvents(),
-			onboardingProcess.getUncommittedEvents(),
-			onboardingProcess.getCorrelationId(),
-			onboardingProcess.isPaused(),
+			process.getProcessId(),
+			process.getProcessType(),
+			process.getProcessState(),
+			process.getCurrentStep(),
+			process.getStateChangedAt(),
+			process.getRetryCount(),
+			process.getMaxRetries(),
+			process.getMaxProcessDurationInSeconds(),
+			process.getEvents(),
+			process.getUncommittedEvents(),
+			process.getCorrelationId(),
+			process.isPaused(),
 			null,
-			onboardingProcess.getCreatedAt(),
-			onboardingProcess.getUpdatedAt()
+			process.getCreatedAt(),
+			process.getUpdatedAt()
 		);
 	}
 }

@@ -1,6 +1,6 @@
 package com.miqu3iasg.process_orchestrator_service.domain.model;
 
-import com.miqu3iasg.process_orchestrator_service.domain.event.ProcessEvent;
+import com.miqu3iasg.process_orchestrator_service.application.event.ProcessEvent;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +26,7 @@ public class OnboardingProcess {
 	private final long maxProcessDurationInSeconds;
 
 	private OnboardingProcess (Builder builder) {
-		this.processId = builder.processId != null ? builder.processId : UUID.randomUUID();
+		this.processId = builder.processId;
 		this.correlationId = Objects.requireNonNull(builder.correlationId, "correlationId cannot be null");
 		this.processType = Objects.requireNonNull(builder.processType, "ProcessType cannot be null");
 		this.createdAt = builder.createdAt != null ? builder.createdAt : Instant.now();
@@ -43,7 +43,9 @@ public class OnboardingProcess {
 		this.uncommittedEvents = new ArrayList<>();
 		this.paused = false;
 
-		applyEvent(ProcessEvent.started(this.createdAt));
+		if (this.processId != null) {
+			applyEvent(ProcessEvent.started(this.processId, this.processType, this.correlationId, this.createdAt));
+		}
 	}
 
 	private OnboardingProcess (
@@ -141,7 +143,7 @@ public class OnboardingProcess {
 
 		ProcessStep nextStep = currentStep.next();
 
-		applyEvent(ProcessEvent.stepAdvanced(nextStep));
+		applyEvent(ProcessEvent.stepAdvanced(processId, processType, correlationId, currentStep, nextStep, Instant.now()));
 	}
 
 	public void advanceToStep (ProcessStep targetStep) {
@@ -159,7 +161,7 @@ public class OnboardingProcess {
 			);
 		}
 
-		applyEvent(ProcessEvent.stepAdvanced(targetStep));
+		applyEvent(ProcessEvent.stepAdvanced(processId, processType, correlationId, currentStep, targetStep, Instant.now()));
 	}
 
 	public void fail (String reason) {
@@ -173,14 +175,14 @@ public class OnboardingProcess {
 
 		if (canRetry()) {
 			retryCount++;
-			applyEvent(ProcessEvent.retryScheduled(reason, retryCount));
+			applyEvent(ProcessEvent.retryScheduled(processId, processType, correlationId, reason, retryCount, Instant.now()));
 
 			currentStep
 				.previous()
-				.ifPresent(step -> applyEvent(ProcessEvent.stepAdvanced(step)));
+				.ifPresent(step -> applyEvent(ProcessEvent.stepAdvanced(processId, processType, correlationId, currentStep, step, Instant.now())));
 
 		} else {
-			applyEvent(ProcessEvent.failed(reason));
+			applyEvent(ProcessEvent.failed(processId, processType, correlationId, reason, retryCount, canRetry(), Instant.now()));
 		}
 	}
 
@@ -194,7 +196,7 @@ public class OnboardingProcess {
 			);
 		}
 
-		applyEvent(ProcessEvent.completed());
+		applyEvent(ProcessEvent.completed(processId, processType, correlationId, Instant.now()));
 	}
 
 	public void cancel (String reason) {
@@ -202,13 +204,13 @@ public class OnboardingProcess {
 
 		Objects.requireNonNull(reason, "Cancellation reason cannot be null");
 
-		applyEvent(ProcessEvent.cancelled(reason));
+		applyEvent(ProcessEvent.cancelled(processId, processType, correlationId, reason, Instant.now()));
 	}
 
 	public void pause (String reason) {
 		validateCanModify();
 
-		applyEvent(ProcessEvent.paused(reason));
+		applyEvent(ProcessEvent.paused(processId, processType, correlationId, reason, Instant.now()));
 	}
 
 	public void resume () {
@@ -216,7 +218,7 @@ public class OnboardingProcess {
 			throw new IllegalStateException("Process is not paused");
 		}
 
-		applyEvent(ProcessEvent.resumed());
+		applyEvent(ProcessEvent.resumed(processId, processType, correlationId, Instant.now()));
 	}
 
 	public UUID getProcessId () {
@@ -344,7 +346,7 @@ public class OnboardingProcess {
 			}
 
 			case ProcessEvent.StepAdvanced e -> {
-				this.currentStep = e.step();
+				this.currentStep = e.nextStep();
 				this.updatedAt = e.occurredAt();
 			}
 
